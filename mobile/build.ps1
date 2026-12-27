@@ -10,7 +10,7 @@ CheckBuild
 jar cf code.jar -C classes .
 java -cp "$bt/lib/d8.jar" com.android.tools.r8.D8 --min-api 28 --lib $jar --output . code.jar
 CheckBuild
-& "$bt/aapt.exe" package -f -M AndroidManifest.xml -I $jar -A assets -F base.apk
+& "$bt/aapt.exe" package -f -M AndroidManifest.xml -I $jar -S res -A assets -F base.apk
 CheckBuild
 & "$bt/aapt.exe" add base.apk classes.dex lib/arm64-v8a/libgp.so
 CheckBuild
@@ -28,6 +28,7 @@ java -jar "$bt/lib/apksigner.jar" verify --verbose signed.apk
 CheckBuild
 & "$bt/aapt.exe" dump badging signed.apk | Select-String 'sdkVersion|package:|native-code|launchable'
 Write-Host "Built mobile/signed.apk"
+
 
 
 

@@ -2,23 +2,29 @@
 
 [Download the Android APK](https://github.com/ivanfedosiuk/OpenGP150NAMHost/releases/latest) · [MIT license](LICENSE)
 
-Android 1.3 • English interface • Android 9+ • arm64-v8a
+Android 1.5 • English interface • Android 9+ • arm64-v8a
 
 Standalone USB host for a Valeton GP-150 running [OpenGP150 USB FX Loop](https://github.com/GalangKangin/OpenGP150/blob/main/docs/EXTERNAL_HOST.md). This is an independent app. No browser, PC or network connection is needed while playing.
 
 ## Play
 
-1. Turn the pedal volume down. Enable FX Loop in Global → USB Mode and insert a USB FX Loop block before the cabinet.
+1. Turn the pedal volume down. Enable FX Loop in Global > USB Mode. Put a USB FX Loop block before the cabinet.
 2. Connect via USB OTG using a high-speed data cable. Allow USB and audio input access.
-3. Choose IN 1 and OUT 1 + 2. Tap **Connect USB · muted** and check the meters. Inputs 5–6 are monitoring only.
-4. Use **Files** to select mono 48 kHz .nam files, then **Load**. Choosing files stops audio. Reconnect if needed.
-5. Tap **Enable output** and raise Master slowly. Stop immediately if there is feedback. Keep the app in the foreground and tap **STOP** before leaving FX Loop mode.
+3. In **USB FX LOOP**, choose IN 1 and OUT 1 + 2. Tap **CONNECT** and check the meters. Inputs 5–6 are monitoring only.
+4. In **AMP BANK**, use **FILES** to select mono 48 kHz .nam files. A single file loads immediately. For multiple files select a model from the list and tap **LOAD**. Opening the Android file picker stops audio. Reconnect if needed.
+5. Check Master, then tap **OUTPUT**. Tap **MUTE** to silence the return. Tap **STOP** before leaving FX Loop mode. Keep the app in the foreground.
 
-Master is saved locally, including changes from the pedal while muted. Reconnecting always starts muted. Check the saved level before enabling output.
+## Saving and recalling amps
+
+- Adjust Gain and Master, tap **SAVE AMP**, select P001–P020, name the amp and confirm. Each slot contains an independent copy of the model and both control values.
+- Tap an occupied slot for immediate recall. A change of preset can change volume. Save again to keep edits.
+- Hold a slot to see its full name, replace it or delete it. Replacement and deletion require confirmation.
+- The most recently active saved slot reloads at startup. USB playback always starts muted.
+- Slots are local to the app. Moving the original .nam does not affect a saved copy. Uninstalling or clearing app data removes the bank.
 
 ## Pedal control
 
-Enable **Pedal control** before connecting. **Native USB** is the default. It shares the audio connection and reads the MIDI endpoint in the native USB loop. If no host requests arrive, the app sends one read-only firmware query. Use **Copy MIDI diagnostics** to inspect received bytes and request and reply counters. **Auto** tries Android MIDI first, then Direct USB if no requests arrive within 2.5 seconds of opening the MIDI ports. Open the USB FX Loop block on the pedal with PARA. RX counts recognized requests and TX counts replies sent. If no counters appear, stop audio, select Android or Direct USB manually, then reconnect. The app handles the OpenGP150 external host SysEx messages for browsing models, Gain and Master. The offline self-test checks model processing and routing without opening USB. The USB block setting is not a measurement of total latency. USB host support depends on the phone and kernel.
+**Native USB MIDI** is the sole MIDI transport. If MIDI is silent, stop audio, unplug USB and restart the pedal before reconnecting. Open the USB FX Loop block with PARA. Turn K1 to browse saved presets followed by imported models, and press PARA to load. RX and TX show MIDI requests and responses. The offline self-test checks processing and routing without opening USB.
 
 ## Build on Windows x64
 
@@ -40,3 +46,5 @@ Third-party notices are in mobile/assets/licenses.txt. The offline test fixture 
 
 
 
+
+The LCD-style interface uses Tiny5 under the SIL Open Font License. See mobile/assets/OFL.txt.
