@@ -682,3 +682,8 @@ Eigen is primarily MPL2 licensed. See COPYING.MPL2 and these links:
 Some files contain third-party code under BSD or other MPL2-compatible licenses,
 whence the other COPYING.* files here.
 ==============================================================================
+
+GP LCD 5x7 - converted from the OpenGP150 firmware's FONT_5X7.
+Source: https://github.com/GalangKangin/OpenGP150/blob/66dab6ead85e8ced00d6b971775d2da8beb4b4c6/crates/opengp150-core/src/lcd_ui.rs#L56-L152
+OpenGP150 contributors. GPL-3.0-only. Converted to TrueType for this build.
+The source table FONT_5X7.rs and the conversion script make_font.py are included in the APK assets alongside the license text.

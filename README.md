@@ -2,7 +2,7 @@
 
 [Download the Android APK](https://github.com/ivanfedosiuk/OpenGP150NAMHost/releases/latest) · [MIT license](LICENSE)
 
-Android 1.5 • English interface • Android 9+ • arm64-v8a
+Android 1.2 (build 7) • English interface • Android 9+ • arm64-v8a
 
 Standalone USB host for a Valeton GP-150 running [OpenGP150 USB FX Loop](https://github.com/GalangKangin/OpenGP150/blob/main/docs/EXTERNAL_HOST.md). This is an independent app. No browser, PC or network connection is needed while playing.
 
@@ -47,4 +47,5 @@ Third-party notices are in mobile/assets/licenses.txt. The offline test fixture 
 
 
 
-The LCD-style interface uses Tiny5 under the SIL Open Font License. See mobile/assets/OFL.txt.
+The LCD typeface uses the 95 glyphs in the OpenGP150 FONT_5X7 table. The font asset is licensed under GPL-3.0-only. See mobile/assets/GPL-3.0.txt and mobile/assets/FONT_5X7.rs. To regenerate the included TrueType font with Python 3 and fonttools 4.58.0, run python mobile/assets/make_font.py.
+

@@ -50,13 +50,27 @@ public class Main extends Activity {
  <T extends View>T put(LinearLayout r,T v,int h){
  boolean col=r.getOrientation()==LinearLayout.VERTICAL;
  LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(col?-1:0,h<0?h:dp(h),col?0:1);lp.setMargins(dp(2),dp(2),dp(2),dp(2));r.addView(v,lp);return v;}
+ int cell(int size){return Math.max(1,Math.round(dp(size)/10f));}
+ void pixel(TextView t,int size){
+ t.setTypeface(lcd);t.setLetterSpacing(0f);t.setTextScaleX(1f);
+ t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,cell(size)*10);
+ t.getPaint().setAntiAlias(false);t.getPaint().setSubpixelText(false);t.getPaint().setHinting(Paint.HINTING_OFF);
+ }
+ void styleDialog(View v){
+ if(v instanceof TextView){TextView t=(TextView)v;pixel(t,16);t.setLineSpacing(dp(2),1);}
+ if(v instanceof ViewGroup){ViewGroup group=(ViewGroup)v;for(int i=0;i<group.getChildCount();i++)styleDialog(group.getChildAt(i));}
+ }
+ class DialogBuilder extends AlertDialog.Builder{
+ DialogBuilder(){super(Main.this);}
+ @Override public AlertDialog show(){AlertDialog a=super.show();View root=a.getWindow().getDecorView();root.post(()->styleDialog(root));return a;}
+ }
  void face(TextView t,int size,int color){
- t.setTypeface(lcd);t.setTextColor(color);t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP,size);
+ pixel(t,size);t.setTextColor(color);
  t.setIncludeFontPadding(false);t.setSingleLine(true);t.setEllipsize(android.text.TextUtils.TruncateAt.END);
  t.setPadding(dp(4),dp(2),dp(4),dp(2));
  }
  TextView text(LinearLayout r,String s,int size,int color){TextView t=new TextView(this);face(t,size,color);t.setText(s);return put(r,t,-2);}
- TextView info(String s){TextView t=text(page,s,16,gray);t.setSingleLine(false);t.setMaxLines(9);t.setTypeface(Typeface.MONOSPACE);t.setTextSize(12);t.setLineSpacing(dp(2),1);return t;}
+ TextView info(String s){TextView t=text(page,s,16,gray);t.setSingleLine(false);t.setMaxLines(9);pixel(t,15);t.setLineSpacing(dp(2),1);return t;}
  void style(Button b,int color,boolean selected){
  b.setTextColor(selected?ink:color);
  android.graphics.drawable.StateListDrawable bg=new android.graphics.drawable.StateListDrawable();
@@ -102,11 +116,11 @@ public class Main extends Activity {
  String line=code(i)+"\n"+title;
  android.text.SpannableString span=new android.text.SpannableString(line);
  span.setSpan(new android.text.style.ForegroundColorSpan(on?white:p==null?gray:cyan),0,4,0);
- span.setSpan(new android.text.style.RelativeSizeSpan(.85f),0,4,0);
+ span.setSpan(new android.text.style.AbsoluteSizeSpan(cell(15)*10),0,4,0);
  b.setText(span);b.setContentDescription(code(i)+" "+(p==null?"Empty":title));
  }
- total.setText(String.format(Locale.US,"AMP BANK    %02d/20",used));save.setText(saving?"CANCEL":"SAVE AMP");style(save,amber,saving);
- hint.setText(saving?"Tap a slot to save Gain + Master":"Tap to load   /   Hold to edit");
+ total.setText(String.format(Locale.US,"BANK  %02d/20",used));save.setText(saving?"CANCEL":"SAVE AMP");style(save,amber,saving);
+ hint.setText(saving?"Select slot: Gain + Master":"Tap to load / Hold to edit");
  }
  void buildUI(){
  lcd=Typeface.createFromAsset(getAssets(),"lcd.ttf");
@@ -114,7 +128,7 @@ public class Main extends Activity {
  root.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i.consumeSystemWindowInsets();});
  setContentView(root);
  LinearLayout head=new LinearLayout(this);head.setGravity(Gravity.CENTER_VERTICAL);head.setPadding(dp(9),0,dp(9),0);head.setBackgroundColor(0xff11151a);root.addView(head,-1,dp(47));
- number=text(head,"THRU",23,amber);number.setLayoutParams(new LinearLayout.LayoutParams(dp(65),-2));
+ number=text(head,"THRU",23,amber);number.setLayoutParams(new LinearLayout.LayoutParams(24*cell(23)+dp(10),-2));
  active=text(head,"Bypass",23,white);active.setOnClickListener(v->message(active.getText().toString()));
  usbLight=text(head,"USB",15,gray);usbLight.setLayoutParams(new LinearLayout.LayoutParams(-2,-2));
  midiLight=text(head,"MIDI",15,gray);midiLight.setLayoutParams(new LinearLayout.LayoutParams(-2,-2));
@@ -132,13 +146,13 @@ public class Main extends Activity {
  r=row();total=text(r,"AMP BANK",18,white);save=btn(r,"SAVE AMP",amber,v->setSaving(!saving));
  for(int i=0;i<20;i++){
  if(i%4==0)r=row();final int index=i;
- Button pad=pads[i]=btn(r,"",gray,v->tap(index));pad.getLayoutParams().height=dp(52);pad.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP,17);
+ Button pad=pads[i]=btn(r,"",gray,v->tap(index));pad.getLayoutParams().height=dp(52);pixel(pad,17);
  pad.setSingleLine(false);pad.setMaxLines(2);pad.setEllipsize(android.text.TextUtils.TruncateAt.END);pad.setPadding(dp(2),0,dp(2),0);
  pad.setOnLongClickListener(v->{menu(index);return true;});
  }
- hint=text(page,"",17,gray);paintBank();
+ hint=text(page,"",16,gray);paintBank();
  page=setup;
- text(page,"USB FX LOOP   /   48 kHz",23,teal).setBackgroundColor(field);
+ text(page,"USB FX LOOP  /  48 kHz",20,teal).setBackgroundColor(field);
  r=row();text(r,"INPUT",16,amber);text(r,"BUFFER",16,amber);
  r=row();channel=spin(r,"IN 1  /  FX","IN 2  /  FX","IN 3  /  DI","IN 4  /  DI");buffer=spin(r,"1 ms","2 ms","3 ms");buffer.setSelection(1);
  text(page,"USB OUTPUTS",17,cyan);r=row();
@@ -150,7 +164,7 @@ public class Main extends Activity {
  midist=info("MIDI offline");
  btn(page,"COPY MIDI DIAGNOSTICS",teal,v->{
  ClipboardManager clipboard=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
- clipboard.setPrimaryClip(ClipData.newPlainText("GP-150","Loop 1.5 / Android "+Build.VERSION.SDK_INT+" / Native USB / "+midist.getText()+" / "+stats.getText()));
+ clipboard.setPrimaryClip(ClipData.newPlainText("GP-150","Loop 1.2 / Android "+Build.VERSION.SDK_INT+" / Native USB / "+midist.getText()+" / "+stats.getText()));
  Toast.makeText(this,"Copied",Toast.LENGTH_SHORT).show();});
  info("Power cycle the pedal before connecting if MIDI is silent. Check the saved Master level before enabling output.");
  btn(page,"OFFLINE SELF-TEST",cyan,v->{
@@ -160,8 +174,8 @@ public class Main extends Activity {
  String msg;
  try{String err=test(read(getAssets().open("test.nam")));msg=err==null?"NAM and 60 routes passed. USB was not tested.":err;}catch(Exception ex){msg=ex.toString();}
  final String result=msg;loading.set(false);main.post(()->message(result));}).start();});
- btn(page,"LICENSES",gray,v->{try{new AlertDialog.Builder(this).setTitle("Loop Studio 1.5").setMessage(new String(read(getAssets().open("licenses.txt")),UTF_8)+"\n"+new String(read(getAssets().open("OFL.txt")),UTF_8)).setPositiveButton("OK",null).show();}catch(Exception ignored){}});
- status=text(root,"USB offline    /    48 kHz",16,gray);status.setPadding(dp(12),dp(3),dp(12),dp(3));status.setSingleLine(false);status.setMaxLines(2);status.setBackgroundColor(0xff11151a);
+ btn(page,"LICENSES",gray,v->{try{new DialogBuilder().setTitle("Loop Studio 1.2").setMessage(new String(read(getAssets().open("licenses.txt")),UTF_8)+"\n"+new String(read(getAssets().open("GPL-3.0.txt")),UTF_8)).setPositiveButton("OK",null).show();}catch(Exception ignored){}});
+ status=text(root,"USB offline / 48 kHz / v1.2",16,gray);status.setPadding(dp(12),dp(3),dp(12),dp(3));status.setSingleLine(false);status.setMaxLines(2);status.setBackgroundColor(0xff11151a);
  LinearLayout fixed=new LinearLayout(this);fixed.setPadding(dp(9),dp(2),dp(9),dp(7));root.addView(fixed,-1,-2);
  start=btn(fixed,"CONNECT",teal,v->connect());
  listen=btn(fixed,"OUTPUT",green,v->{if(!running||closing||switching)return;playing=!playing;control(2,playing?1:0);listen.setText(playing?"MUTE":"OUTPUT");style(listen,green,playing);});
@@ -190,7 +204,7 @@ public class Main extends Activity {
  usbLight.setTextColor(running&&!closing&&control(11,0)>0?green:gray);
  midiLight.setTextColor(running&&!closing&&SystemClock.elapsedRealtime()-lastReply<2200&&lastReply!=0?green:gray);
  listen.setAlpha(listen.isEnabled()?1f:.45f);
- if(running&&!closing){for(int j=0;j<6;j++){int peak=control(4+j,0);meters[j].setProgress((int)Math.max(0,100+33*Math.log10((peak+0.01)/32768)));}int pk=control(11,0);listen.setEnabled(pk>0);stats.setText("USB  •  "+pk+" packets    /    errors "+control(10,0));}
+ if(running&&!closing){for(int j=0;j<6;j++){int peak=control(4+j,0);meters[j].setProgress((int)Math.max(0,100+33*Math.log10((peak+0.01)/32768)));}int pk=control(11,0);listen.setEnabled(pk>0);stats.setText("USB  /  "+pk+" packets    /    errors "+control(10,0));}
  main.postDelayed(this,140);
  }};
  void connect(){
@@ -209,12 +223,12 @@ public class Main extends Activity {
  if(bits==0){status.setText("Select at least one output");return;}
  final int mask=bits,ch=channel.getSelectedItemPosition(),n=(1+buffer.getSelectedItemPosition())*8;
  final boolean useMidi=midi.isChecked();lastReply=0;final int session=++generation;
- control(3,0);closing=playing=false;running=true;freeze(true);status.setText("Opening USB…");
+ control(3,0);closing=playing=false;running=true;freeze(true);status.setText("Opening USB...");
  new Thread(()->{
  String err=null;UsbDeviceConnection c=null;Thread mt=null;UsbInterface claimed=null;
  try{
  UsbInterface in=iface(1,1),out=iface(2,1),mi=iface(3,0);
- if(in==null||out==null||iface(1,2)==null||iface(2,2)==null||in.getEndpoint(0).getAddress()!=129||out.getEndpoint(0).getAddress()!=1||in.getEndpoint(0).getInterval()!=1)throw new IOException("High-speed USB required • 6 inputs / 4 outputs");
+ if(in==null||out==null||iface(1,2)==null||iface(2,2)==null||in.getEndpoint(0).getAddress()!=129||out.getEndpoint(0).getAddress()!=1||in.getEndpoint(0).getInterval()!=1)throw new IOException("High-speed USB required / 6 inputs / 4 outputs");
  c=usb.openDevice(device);if(c==null)throw new IOException("USB access denied");
  if(!c.claimInterface(in,true)||!c.claimInterface(out,true))throw new IOException("USB interface busy");
  if(!c.setInterface(in)||!c.setInterface(out))throw new IOException("Could not set USB audio mode");
@@ -225,11 +239,11 @@ public class Main extends Activity {
  for(int k=0;k<mi.getEndpointCount();k++){UsbEndpoint p=mi.getEndpoint(k);if(p.getAddress()==3)ep=p;if(p.getAddress()==131)inputFound=true;}
  if(inputFound&&ep!=null&&c.claimInterface(mi,true)){
  claimed=mi;final UsbEndpoint output=ep;final UsbDeviceConnection conn=c;
- mt=new Thread(()->{try{nativeLoop(session,conn,output);}catch(Exception e){report(session,"Native MIDI • "+e.getMessage());}},"GP MIDI native");
+ mt=new Thread(()->{try{nativeLoop(session,conn,output);}catch(Exception e){report(session,"Native MIDI / "+e.getMessage());}},"GP MIDI native");
  }}
  if(mt!=null)mt.start();else main.post(()->midist.setText("Native USB MIDI busy or unavailable"));}
  else main.post(()->midist.setText("MIDI disabled or unavailable"));
- main.post(()->status.setText("6 IN → 4 OUT    •    PCM 16 bit    •    48 kHz"));
+ main.post(()->status.setText("6 IN > 4 OUT    /    PCM 16 bit    /    48 kHz"));
  android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO);
  err=stream(c.getFileDescriptor(),ch,mask,n,claimed!=null);
  }catch(Exception e){err=e.toString();}
@@ -237,7 +251,7 @@ public class Main extends Activity {
  if(mt!=null)try{mt.join(350);}catch(Exception ignored){}
  if(c!=null){if(claimed!=null)try{c.releaseInterface(claimed);}catch(Exception ignored){}for(int j:new int[]{2,1})try{UsbInterface z=iface(j,0);if(z!=null){c.setInterface(z);c.releaseInterface(z);}}catch(Exception ignored){}c.close();}
  String message=err==null?"Stopped":err;
- main.post(()->{running=false;freeze(false);status.setText(message);midist.setText("MIDI • off");for(ProgressBar p:meters)p.setProgress(0);});}
+ main.post(()->{running=false;freeze(false);status.setText(message);midist.setText("MIDI / off");for(ProgressBar p:meters)p.setProgress(0);});}
  },"GP Audio").start();
  }
  void stopAudio(){closing=true;playing=false;control(3,1);listen.setEnabled(false);}
@@ -338,10 +352,10 @@ public class Main extends Activity {
  Bank.Preset p=slots[k];if(p==null){tap(k);return;}
  String title=code(k)+"   "+p.name;
  String[] actions=activeBytes==null?new String[]{"Load","Delete"}:new String[]{"Load","Delete","Replace with current amp"};
- new AlertDialog.Builder(this).setTitle(title).setItems(actions,(d,i)->{
+ new DialogBuilder().setTitle(title).setItems(actions,(d,i)->{
  if(i==0){setSaving(false);tap(k);}
  if(i==2)saveDialog(k);
- if(i==1)new AlertDialog.Builder(this).setTitle("Delete "+title+"?").setMessage("Only the saved copy will be removed.").setNegativeButton("Cancel",null).setPositiveButton("Delete",(a,b)->{
+ if(i==1)new DialogBuilder().setTitle("Delete "+title+"?").setMessage("Only the saved copy will be removed.").setNegativeButton("Cancel",null).setPositiveButton("Delete",(a,b)->{
  if(loading.get()){message("Model busy");return;}
  try{bank.remove(k);slots[k]=null;
  if(selected!=null&&selected.slot==k){selected=null;getPreferences(0).edit().remove("lastAmp").apply();}
@@ -356,7 +370,7 @@ public class Main extends Activity {
  EditText fieldName=new EditText(this);fieldName.setSingleLine(true);fieldName.setTextColor(white);
  fieldName.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(48)});
  fieldName.setText(selected!=null&&selected.slot>=0?selected.preset.name:current);fieldName.selectAll();
- new AlertDialog.Builder(this).setTitle((slots[k]==null?"Save ":"Replace ")+code(k))
+ new DialogBuilder().setTitle((slots[k]==null?"Save ":"Replace ")+code(k))
  .setMessage((slots[k]==null?"":slots[k].name+" will be replaced.\n")+"Gain "+db(g,false)+"    Master "+db(m,true))
  .setView(fieldName).setNegativeButton("Cancel",null).setPositiveButton(slots[k]==null?"Save":"Replace",(dialog,b)->{
  String name=fieldName.getText().toString().trim();if(name.isEmpty()){message("Enter an amp name");return;}
@@ -470,8 +484,8 @@ public class Main extends Activity {
  String version="",opName="",prefix="";boolean queried;
  void show(){
  long now=SystemClock.elapsedRealtime();lastShown=now;
- String state=rx>0?(now-last>2200?"Requests stopped":opName):!version.isEmpty()?"MIDI OK • check Global → USB Mode → FX Loop":queried?"No host request • firmware query sent":"Listening";
- report(id,name+" • "+state+"\nIN "+bytesIn+" B • SysEx "+frames+" • RX "+rx+" / TX "+tx+(version.isEmpty()?"":"\nOpenGP150 "+version)+(prefix.isEmpty()?"":"\nFirst bytes: "+prefix));
+ String state=rx>0?(now-last>2200?"Requests stopped":opName):!version.isEmpty()?"MIDI OK / check Global > USB Mode > FX Loop":queried?"No host request / firmware query sent":"Listening";
+ report(id,name+" / "+state+"\nIN "+bytesIn+" B / SysEx "+frames+" / RX "+rx+" / TX "+tx+(version.isEmpty()?"":"\nOpenGP150 "+version)+(prefix.isEmpty()?"":"\nFirst bytes: "+prefix));
  }
  void watch(Send send)throws IOException{
  long now=SystemClock.elapsedRealtime();
@@ -479,7 +493,7 @@ public class Main extends Activity {
  if(now-lastShown>800)show();
  }
  final Decoder decoder=new Decoder();
- Bridge(int i,String s){id=i;name=s;report(i,s+" • waiting for GP-150");}
+ Bridge(int i,String s){id=i;name=s;report(i,s+" / waiting for GP-150");}
  void accept(byte[] bytes,boolean usbPacket,Send send)throws IOException{
  bytesIn+=bytes.length;
  if(prefix.isEmpty()){StringBuilder sample=new StringBuilder();for(int j=0;j<Math.min(16,bytes.length);j++)sample.append(String.format(Locale.ROOT,"%02X ",bytes[j]&255));prefix=sample.toString();}
