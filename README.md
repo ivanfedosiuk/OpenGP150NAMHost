@@ -2,7 +2,7 @@
 
 [Download the Android APK](https://github.com/ivanfedosiuk/OpenGP150NAMHost/releases/latest) · [MIT license](LICENSE)
 
-Android 1.2 • English interface • Android 9+ • arm64-v8a
+Android 1.3 • English interface • Android 9+ • arm64-v8a
 
 Standalone USB host for a Valeton GP-150 running [OpenGP150 USB FX Loop](https://github.com/GalangKangin/OpenGP150/blob/main/docs/EXTERNAL_HOST.md). This is an independent app. No browser, PC or network connection is needed while playing.
 
@@ -18,7 +18,7 @@ Master is saved locally, including changes from the pedal while muted. Reconnect
 
 ## Pedal control
 
-Enable **Pedal control** before connecting. **Auto** tries Android MIDI first, then Direct USB if no requests arrive within 2.5 seconds of opening the MIDI ports. Open the USB FX Loop block on the pedal with PARA. RX counts recognized requests and TX counts replies sent. If no counters appear, stop audio, select Android or Direct USB manually, then reconnect. The app handles the OpenGP150 external host SysEx messages for browsing models, Gain and Master. The offline self-test checks model processing and routing without opening USB. The USB block setting is not a measurement of total latency. USB host support depends on the phone and kernel.
+Enable **Pedal control** before connecting. **Native USB** is the default. It shares the audio connection and reads the MIDI endpoint in the native USB loop. If no host requests arrive, the app sends one read-only firmware query. Use **Copy MIDI diagnostics** to inspect received bytes and request and reply counters. **Auto** tries Android MIDI first, then Direct USB if no requests arrive within 2.5 seconds of opening the MIDI ports. Open the USB FX Loop block on the pedal with PARA. RX counts recognized requests and TX counts replies sent. If no counters appear, stop audio, select Android or Direct USB manually, then reconnect. The app handles the OpenGP150 external host SysEx messages for browsing models, Gain and Master. The offline self-test checks model processing and routing without opening USB. The USB block setting is not a measurement of total latency. USB host support depends on the phone and kernel.
 
 ## Build on Windows x64
 
@@ -37,5 +37,6 @@ Optional protocol test with Node.js and JDK 17 on PATH, from the repository root
     java mobile/ProtocolCheck.java
 
 Third-party notices are in mobile/assets/licenses.txt. The offline test fixture is example_models/lstm.nam from NeuralAmpModelerCore commit 98e6836298529c130241c3a54fc990a2c841f3ec.
+
 
 

@@ -83,11 +83,31 @@ static void process(Transfer& in,Transfer& out,int n,int ch,int mask,bool testin
  }
  out.urb()->buffer_length=frames*8;
 }
-API(stream)(JNIEnv* env,jclass,int fd,int ch,int mask,int n)->jstring{
+static atomic<unsigned> mHead{0},mTail{0};
+static atomic<int> midiErr{0};
+struct MidiPacket{int size;unsigned char bytes[512];};
+static MidiPacket fifo[64];
+API(resetMidi)(JNIEnv*,jclass)->void{mTail=0;mHead=0;midiErr=0;}
+API(getMidi)(JNIEnv* env,jclass,jbyteArray buffer)->jint{
+ unsigned t=mTail.load();
+ if(t==mHead.load())return midiErr.load();
+ auto& msg=fifo[t%64];int n=msg.size;
+ if(n>env->GetArrayLength(buffer))return -EMSGSIZE;
+ env->SetByteArrayRegion(buffer,0,n,(jbyte*)msg.bytes);
+ mTail.store(t+1);return n;
+}
+static void queueMidi(Transfer& t,int fd){
+ auto u=t.urb();memset(u,0,sizeof(*u));u->type=USBDEVFS_URB_TYPE_BULK;
+ u->endpoint=0x83;u->usercontext=&t;u->buffer=t.samples;u->buffer_length=512;
+ if(ioctl(fd,USBDEVFS_SUBMITURB,u)<0)midiErr=-errno;else t.pending=true;
+}
+
+API(stream)(JNIEnv* env,jclass,int fd,int ch,int mask,int n,jboolean useMidi)->jstring{
  if(ch<0||ch>=4||mask<1||mask>15||n<8||n>24)return env->NewStringUTF("Route");
- array<Transfer,4> ins;array<Transfer,10> outs;
+ array<Transfer,2> midi;array<Transfer,4> ins;array<Transfer,10> outs;
  string failure;
  try{
+ if(useMidi)for(auto& t:midi)queueMidi(t,fd);
  for(auto& t:ins){t.setup(true,n);t.submit(fd);}
  int silent=0;
  while(!stopNow){
@@ -98,6 +118,14 @@ API(stream)(JNIEnv* env,jclass,int fd,int ch,int mask,int n)->jstring{
  if(ioctl(fd,USBDEVFS_REAPURBNDELAY,&u)<0){if(errno==EAGAIN||errno==EINTR)continue;throw runtime_error(strerror(errno));}
  silent=0;
  auto t=(Transfer*)u->usercontext;t->pending=false;
+ if(u->endpoint==0x83){
+ if(u->status){midiErr=u->status;continue;}
+ int size=u->actual_length;unsigned head=mHead.load();
+ if(size>0&&size<=512&&head-mTail.load()<64){
+ auto& msg=fifo[head%64];memcpy(msg.bytes,u->buffer,size);msg.size=size;mHead.store(head+1);
+ }
+ queueMidi(*t,fd);continue;
+ }
  if(u->status)throw runtime_error(string("ISO: ")+strerror(-u->status));
  if(u->endpoint==1){errors+=u->error_count;continue;}
  auto it=find_if(outs.begin(),outs.end(),[](auto& o){return !o.pending;});
@@ -108,6 +136,7 @@ API(stream)(JNIEnv* env,jclass,int fd,int ch,int mask,int n)->jstring{
  }
  }catch(const exception& e){failure=e.what();}catch(...){failure="DSP error";}
  live=false;
+ for(auto& t:midi)if(t.pending)ioctl(fd,USBDEVFS_DISCARDURB,t.urb());
  for(auto& t:ins)if(t.pending)ioctl(fd,USBDEVFS_DISCARDURB,t.urb());
  for(auto& t:outs)if(t.pending)ioctl(fd,USBDEVFS_DISCARDURB,t.urb());
  usbdevfs_urb* done;

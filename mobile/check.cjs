@@ -12,12 +12,30 @@ public class ProtocolCheck{
  H getPreferences(int n){return prefs;}
  void control(int k,int v){applied[k]=v;}
  ${s.slice(s.indexOf('void setFromPedal('),s.indexOf('volatile int generation'))}
+ static class SystemClock{static long t;static long elapsedRealtime(){return t;}}
+ boolean valid(int id){return true;}
+ void report(int id,String msg){}
+ ${s.slice(s.indexOf('interface Send{'),s.indexOf('MidiDeviceInfo findMidi('))}
  static byte[] request(int op,int param){
  ByteArrayOutputStream o=new ByteArrayOutputStream();for(int b:new int[]{240,125,79,71,72,1,op,11,12})o.write(b);
  if(op==3)num(o,123456,4);if(op==2||op==4)num(o,param,2);o.write(247);return o.toByteArray();}
  static void check(boolean b){if(!b)throw new AssertionError();}
- public static void main(String[] args){
+ public static void main(String[] args)throws Exception{
  ProtocolCheck app=new ProtocolCheck();
+ Bridge bridge=app.new Bridge(1,"Native");
+ List<byte[]> sent=new ArrayList<>();
+ byte[] status={4,-16,125,79,4,71,72,1,4,1,1,0,5,-9,0,0};
+ for(byte b:status)bridge.accept(new byte[]{b},true,sent::add);
+ check(bridge.rx==1&&bridge.tx==1&&sent.get(0).length==77&&sent.get(0)[7]==1);
+ Bridge info=app.new Bridge(2,"Info");
+ SystemClock.t=2000;info.watch(sent::add);info.watch(sent::add);
+ check(sent.size()==2&&sent.get(1).length==26);
+ byte[] sample=new byte[178];sample[0]=-16;sample[1]=127;sample[3]=84;sample[7]=37;sample[177]=-9;
+ int i=25;for(int v:new int[]{79,71,80,70,0,6,0}){sample[i++]=(byte)(v>>4);sample[i++]=(byte)(v&15);}
+ sample[2]=(byte)(crc(sample,3,177)&127);
+ info.accept(encode(sample),true,sent::add);check(info.version.equals("0.6.0")&&info.rx==0);
+ System.out.println("PASS: fragmented EP83 status request, single firmware inquiry, OGPF reply");
+
  for(int op=1;op<=4;op++){
  byte[] original=request(op,0);
  Decoder decoder=new Decoder();byte[] frame=null;
