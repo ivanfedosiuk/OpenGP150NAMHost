@@ -5,6 +5,8 @@ import android.content.pm.PackageManager;
 import android.os.*;
 import android.hardware.usb.*;
 import android.net.Uri;
+import android.media.midi.*;
+import java.nio.ByteBuffer;
 import android.view.*;
 import android.widget.*;
 import android.graphics.*;
@@ -26,7 +28,7 @@ public class Main extends Activity {
  static final int green=0xffb0f39c,ink=0xff12191c,gray=0xffa4b8be,field=0xff29363b;
  UsbManager usb; UsbDevice device;
  LinearLayout page;TextView status,active,stats,midist,labelG,labelM;
- Button start,listen;SeekBar gain,master;Spinner channel,buffer,files;
+ Button start,listen;SeekBar gain,master;Spinner channel,buffer,files,midiMode;
  CheckBox[] outs=new CheckBox[4];CheckBox midi;
  ProgressBar[] meters=new ProgressBar[6];
  Handler main=new Handler(Looper.getMainLooper());
@@ -48,8 +50,8 @@ public class Main extends Activity {
  bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
  public void onStartTrackingTouch(SeekBar s){}
  public void onStopTrackingTouch(SeekBar s){}
- public void onProgressChanged(SeekBar s,int v,boolean user){if(m)mv=v;else gv=v;control(m?1:0,v);(m?labelM:labelG).setText(String.format(Locale.US,"%s    %.1f dB",m?"Master":"Gain",(v-(m?100:50))*.4));}});
- bar.setProgress(m?0:50);return bar;}
+ public void onProgressChanged(SeekBar s,int v,boolean user){if(m){mv=v;getPreferences(0).edit().putInt("master",v).apply();}else gv=v;control(m?1:0,v);(m?labelM:labelG).setText(String.format(Locale.US,"%s    %.1f dB",m?"Master":"Gain",(v-(m?100:50))*.4));}});
+ int initial=m?getPreferences(0).getInt("master",0):50;bar.setProgress(initial);control(m?1:0,initial);return bar;}
  BroadcastReceiver events=new BroadcastReceiver(){public void onReceive(Context c,Intent i){
  if(PERM.equals(i.getAction())){if(device!=null&&usb.hasPermission(device))open();else status.setText("USB permission denied");}
  else if(UsbManager.ACTION_USB_DEVICE_DETACHED.equals(i.getAction())){UsbDevice d=i.getParcelableExtra(UsbManager.EXTRA_DEVICE);if(d!=null&&d.equals(device))stopAudio();}
@@ -78,6 +80,7 @@ public class Main extends Activity {
  btn(r,"Files",field,v->choose());btn(r,"Load",field,v->{int k=files.getSelectedItemPosition();if(k>=0&&k<library.size())loadAsync(library.get(k));});btn(r,"Bypass",field,v->loadAsync(null));
  labelG=text(page,"Gain    0 dB",15,Color.WHITE);gain=slider(false);labelM=text(page,"Master    −40 dB",15,Color.WHITE);master=slider(true);
  midi=put(page,new CheckBox(this),46);midi.setText("Pedal control • USB MIDI");midi.setChecked(true);
+ midiMode=spin(page,"MIDI • Auto","MIDI • Android","MIDI • Direct USB");
  midist=text(page,"PARA / K1   •   Waiting",14,gray);
  text(page,"USB 1–3 ms sets the processing block size. Keep the app open. Tap STOP before leaving FX Loop mode.",14,gray);
  btn(page,"Run offline self-test",field,v->{
@@ -90,7 +93,7 @@ public class Main extends Activity {
  }).start();
  });
  btn(page,"Licenses",field,v->{try{new AlertDialog.Builder(this).setTitle("Loop Studio").setMessage(new String(read(getAssets().open("licenses.txt")),UTF_8)).setPositiveButton("OK",null).show();}catch(Exception ignored){}});
- listen=btn(fixed,"Enable output",field,v->{if(!running||closing)return;master.setProgress(0);playing=!playing;control(2,playing?1:0);listen.setText(playing?"Mute output":"Enable output");});
+ listen=btn(fixed,"Enable output",field,v->{if(!running||closing)return;playing=!playing;control(2,playing?1:0);listen.setText(playing?"Mute output":"Enable output");});
  listen.setEnabled(false);btn(fixed,"STOP",0xff913c34,v->stopAudio());
  IntentFilter f=new IntentFilter(PERM);f.addAction(UsbManager.ACTION_USB_DEVICE_DETACHED);
  if(Build.VERSION.SDK_INT>=33)registerReceiver(events,f,RECEIVER_NOT_EXPORTED);else registerReceiver(events,f);
@@ -115,14 +118,14 @@ public class Main extends Activity {
  }
  public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);if(r==10&&g.length>0&&g[0]==0)connect();else status.setText("Allow audio recording for the USB input.");}
  UsbInterface iface(int id,int alt){for(int j=0;j<device.getInterfaceCount();j++){UsbInterface i=device.getInterface(j);if(i.getId()==id&&i.getAlternateSetting()==alt)return i;}return null;}
- void freeze(boolean b){for(CheckBox c:outs)c.setEnabled(!b);channel.setEnabled(!b);buffer.setEnabled(!b);midi.setEnabled(!b);start.setEnabled(!b);start.setText(b?"USB • connected":"Connect USB · muted");listen.setEnabled(false);listen.setText("Enable output");if(b)getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);}
+ void freeze(boolean b){for(CheckBox c:outs)c.setEnabled(!b);channel.setEnabled(!b);buffer.setEnabled(!b);midi.setEnabled(!b);midiMode.setEnabled(!b);start.setEnabled(!b);start.setText(b?"USB • connected":"Connect USB · muted");listen.setEnabled(false);listen.setText("Enable output");if(b)getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);}
  void open(){
  if(running||isFinishing()||isDestroyed())return;
  int bits=0;for(int j=0;j<4;j++)if(outs[j].isChecked())bits|=1<<j;
  if(bits==0){status.setText("Select at least one output");return;}
  final int mask=bits,ch=channel.getSelectedItemPosition(),n=(1+buffer.getSelectedItemPosition())*8;
- final boolean useMidi=midi.isChecked();
- master.setProgress(0);control(3,0);closing=playing=false;running=true;freeze(true);status.setText("Opening USB…");
+ final boolean useMidi=midi.isChecked();final int mode=midiMode.getSelectedItemPosition();final int session=++generation;
+ control(3,0);closing=playing=false;running=true;freeze(true);status.setText("Opening USB…");
  new Thread(()->{
  String err=null;UsbDeviceConnection c=null;Thread mt=null;
  try{
@@ -131,8 +134,7 @@ public class Main extends Activity {
  c=usb.openDevice(device);if(c==null)throw new IOException("USB access denied");
  if(!c.claimInterface(in,true)||!c.claimInterface(out,true))throw new IOException("USB interface busy");
  if(!c.setInterface(in)||!c.setInterface(out))throw new IOException("Could not set USB audio mode");
- final UsbDeviceConnection conn=c;
- if(useMidi&&mi!=null&&c.claimInterface(mi,true)){mt=new Thread(()->midiLoop(conn,mi));mt.start();}
+ if(useMidi){mt=new Thread(()->midiLoop(session,mode,mi),"GP MIDI");mt.start();}
  else main.post(()->midist.setText("MIDI disabled or unavailable"));
  main.post(()->status.setText("6 IN → 4 OUT    •    PCM 16 bit    •    48 kHz"));
  android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO);
@@ -140,12 +142,12 @@ public class Main extends Activity {
  }catch(Exception e){err=e.toString();}
  finally{closing=true;playing=false;control(2,0);
  if(mt!=null)try{mt.join(350);}catch(Exception ignored){}
- if(c!=null){for(int j:new int[]{2,1,3})try{UsbInterface z=iface(j,0);if(z!=null){if(j!=3)c.setInterface(z);c.releaseInterface(z);}}catch(Exception ignored){}c.close();}
+ if(c!=null){for(int j:new int[]{2,1})try{UsbInterface z=iface(j,0);if(z!=null){c.setInterface(z);c.releaseInterface(z);}}catch(Exception ignored){}c.close();}
  String message=err==null?"Stopped":err;
  main.post(()->{running=false;freeze(false);status.setText(message);midist.setText("MIDI • off");for(ProgressBar p:meters)p.setProgress(0);});}
  },"GP Audio").start();
  }
- void stopAudio(){closing=true;playing=false;control(3,1);listen.setEnabled(false);master.setProgress(0);}
+ void stopAudio(){closing=true;playing=false;control(3,1);listen.setEnabled(false);}
  protected void onStop(){super.onStop();if(running)stopAudio();}
  protected void onDestroy(){stopAudio();main.removeCallbacks(tick);unregisterReceiver(events);super.onDestroy();}
  static class Entry{
@@ -181,6 +183,12 @@ public class Main extends Activity {
  }catch(Exception e){main.post(()->status.setText(e.getMessage()));return false;}finally{loading.set(false);}
  }
  void loadAsync(Entry item){new Thread(()->load(item)).start();}
+ void setFromPedal(int k,int value){
+ if(k==0)gv=value;else mv=value;
+ control(k,value);
+ if(k==1)getPreferences(0).edit().putInt("master",value).apply();
+ main.post(()->{if((k==0?gv:mv)==value)(k==0?gain:master).setProgress(value);});
+ }
  static void num(ByteArrayOutputStream o,int v,int n){for(int i=0;i<n;i++)o.write((v>>(7*i))&127);}
  static void txt(ByteArrayOutputStream o,String s,int n){for(int i=0;i<n;i++){int c=i<s.length()?s.charAt(i):32;o.write(c>=32&&c<=126?c:63);}}
  byte[] reply(byte[] d){
@@ -194,7 +202,7 @@ public class Main extends Activity {
  num(o,list.size(),2);o.write(127);num(o,rev,4);txt(o,current,20);txt(o,"Gain",7);o.write(gv);txt(o,"Master",7);o.write(mv);for(int j=0;j<3;j++){txt(o,"",7);o.write(127);}break;
  case 2:if(x>=list.size())return null;Entry e=list.get(x);num(o,x,2);num(o,e.id,4);txt(o,e.name,20);break;
  case 3:Entry found=null;for(Entry a:list)if(a.id==x)found=a;o.write(found!=null&&load(found)?0:1);break;
- case 4:if(d[9]>1||d[10]>100||d[9]==1&&!playing)o.write(1);else{main.post(()->{if(d[9]==0)gain.setProgress(d[10]);else if(playing)master.setProgress(d[10]);});o.write(0);}break;
+ case 4:if(d[9]>1||d[10]>100)o.write(1);else{setFromPedal(d[9],d[10]);o.write(0);}break;
  }
  o.write(247);return o.toByteArray();
  }
@@ -202,21 +210,117 @@ public class Main extends Activity {
  byte[] msg=new byte[(frame.length+2)/3*4];int k=0;
  for(int i=0;i<frame.length;i+=3){int n=Math.min(3,frame.length-i);msg[k]=(byte)(i+n==frame.length?4+n:4);System.arraycopy(frame,i,msg,k+1,n);k+=4;}return msg;
  }
- void midiLoop(UsbDeviceConnection c,UsbInterface iface){
- try{
- UsbEndpoint in=iface.getEndpoint(0),out=iface.getEndpoint(1);if(in.getDirection()==0){UsbEndpoint tmp=in;in=out;out=tmp;}
- byte[] buf=new byte[512];ByteArrayOutputStream frame=new ByteArrayOutputStream();
- main.post(()->midist.setText("MIDI • waiting for PARA"));
- while(!closing){int n=c.bulkTransfer(in,buf,buf.length,100);
- if(n<0){SystemClock.sleep(4);continue;}
- for(int j=0;j+3<n;j+=4){
- int cin=buf[j]&15;if(cin<4||cin>7)continue;
- if(buf[j+1]==-16)frame.reset();int len=cin==4?3:cin-4;
- if(frame.size()+len>256){frame.reset();continue;}frame.write(buf,j+1,len);
- if(cin!=4){byte[] rep=reply(frame.toByteArray());frame.reset();if(rep!=null&&!closing){byte[] b=encode(rep);if(c.bulkTransfer(out,b,b.length,200)==b.length)main.post(()->midist.setText("MIDI • GP-150 connected"));}}
+ static class Decoder{
+ final ByteArrayOutputStream frame=new ByteArrayOutputStream();
+ boolean active;
+ byte[] feed(int b){
+ b&=255;
+ if(b>=248)return null;
+ if(b==240){frame.reset();active=true;}
+ if(!active)return null;
+ if((b>=128&&b!=240&&b!=247)||frame.size()>255){active=false;return null;}
+ frame.write(b);
+ if(b!=247)return null;
+ active=false;return frame.toByteArray();
+ }
+ final byte[] event=new byte[4];int pos;
+ byte[] usb(int b){
+ event[pos++]=(byte)b;if(pos<4)return null;pos=0;
+ int cin=event[0]&15;if(cin<4||cin>7)return null;
+ int len=cin==4?3:cin-4;
+ for(int k=1;k<=len;k++){byte[] f=feed(event[k]);if(f!=null)return f;}
+ return null;
+ }
+ }
+ volatile int generation;
+ boolean valid(int id){return id==generation&&!closing&&running;}
+ void report(int id,String msg){main.post(()->{if(valid(id))midist.setText(msg);});}
+ interface Send{void write(byte[] bytes)throws IOException;}
+ class Bridge{
+ final int id;final String name;
+ int rx,tx;long last=0;
+ final Decoder decoder=new Decoder();
+ Bridge(int i,String s){id=i;name=s;report(i,s+" • waiting for GP-150");}
+ void accept(byte[] bytes,boolean usbPacket,Send send)throws IOException{
+ for(byte b:bytes){
+ byte[] f=usbPacket?decoder.usb(b):decoder.feed(b);
+ if(f==null||!valid(id))continue;
+ int op=f.length>6?f[6]:0;
+ byte[] response=reply(f);
+ if(response==null||!valid(id))continue;
+ rx++;last=SystemClock.elapsedRealtime();
+ send.write(response);tx++;
+ report(id,name+" • RX "+rx+" / TX "+tx+" • "+new String[]{"","Status","Entry","Load","Set"}[op]);
  }}
- }catch(Exception e){main.post(()->midist.setText("MIDI • unavailable"));}
+ }
+ MidiDeviceInfo findMidi(MidiManager mgr){
+ for(MidiDeviceInfo info:mgr.getDevices()){
+ if(info.getType()!=MidiDeviceInfo.TYPE_USB||info.getInputPortCount()<1||info.getOutputPortCount()<1)continue;
+ Bundle props=info.getProperties();
+ UsbDevice usbDev=props.getParcelable(MidiDeviceInfo.PROPERTY_USB_DEVICE);
+ String desc=(props.getString(MidiDeviceInfo.PROPERTY_NAME,"")+" "+props.getString(MidiDeviceInfo.PROPERTY_PRODUCT,"")).replaceAll("[^A-Za-z0-9]","").toLowerCase(Locale.ROOT);
+ if(usbDev!=null?usbDev.equals(device):desc.contains("gp150"))return info;
+ }
+ return null;
+ }
+ void androidMidi(int id,boolean auto)throws Exception{
+ MidiManager mgr=getSystemService(MidiManager.class);
+ MidiDeviceInfo info=mgr==null?null:findMidi(mgr);
+ if(info==null)throw new IOException("GP-150 not in Android MIDI");
+ CompletableFuture<MidiDevice> opened=new CompletableFuture<>();
+ mgr.openDevice(info,d->{if(!opened.complete(d)&&d!=null)try{d.close();}catch(IOException ignored){}},main);
+ MidiDevice dev;
+ try{dev=opened.get(1500,TimeUnit.MILLISECONDS);}finally{opened.cancel(false);}
+ if(dev==null)throw new IOException("Cannot open Android MIDI");
+ try(MidiDevice m=dev;MidiOutputPort from=m.openOutputPort(0);MidiInputPort to=m.openInputPort(0)){
+ if(from==null||to==null)throw new IOException("MIDI port busy");
+ ArrayBlockingQueue<byte[]> q=new ArrayBlockingQueue<>(128);
+ MidiReceiver receiver=new MidiReceiver(){public void onSend(byte[] bytes,int off,int n,long ts){if(valid(id))q.offer(Arrays.copyOfRange(bytes,off,off+n));}};
+ from.connect(receiver);
+ Bridge bridge=new Bridge(id,"Android MIDI");
+ long start=SystemClock.elapsedRealtime();
+ try{while(valid(id)){
+ byte[] data=q.poll(100,TimeUnit.MILLISECONDS);
+ if(data!=null)bridge.accept(data,false,b->to.send(b,0,b.length));
+ if(auto&&bridge.rx==0&&SystemClock.elapsedRealtime()-start>2500)throw new IOException("No Android MIDI requests");
+ if(bridge.rx>0&&SystemClock.elapsedRealtime()-bridge.last>2200)report(id,"Android MIDI • no recent requests");
+ }}finally{from.disconnect(receiver);}
+ }
+ }
+ void directMidi(int id,UsbInterface mi)throws Exception{
+ if(mi==null)throw new IOException("USB MIDI interface missing");
+ UsbEndpoint input=null,output=null;
+ for(int k=0;k<mi.getEndpointCount();k++){
+ UsbEndpoint ep=mi.getEndpoint(k);if(ep.getType()!=UsbConstants.USB_ENDPOINT_XFER_BULK)continue;
+ if(ep.getDirection()==UsbConstants.USB_DIR_IN)input=ep;else output=ep;
+ }
+ if(input==null||output==null)throw new IOException("USB MIDI endpoints missing");
+ final UsbEndpoint out=output;
+ // Keep MIDI requests on a separate usbfs file so the audio URB loop never reaps them.
+ UsbDeviceConnection c=usb.openDevice(device);try{
+ if(c==null||!c.claimInterface(mi,true))throw new IOException("USB MIDI busy • try Android mode");
+ UsbRequest request=new UsbRequest();try{
+ if(!request.initialize(c,input))throw new IOException("USB MIDI input unavailable");
+ ByteBuffer buf=ByteBuffer.allocateDirect(input.getMaxPacketSize());
+ Bridge bridge=new Bridge(id,"USB MIDI");
+ if(!request.queue(buf))throw new IOException("MIDI read failed");
+ try{while(valid(id)){
+ UsbRequest ready;
+ try{ready=c.requestWait(150);}catch(TimeoutException e){
+ if(bridge.rx>0&&SystemClock.elapsedRealtime()-bridge.last>2200)report(id,"USB MIDI • no recent requests");continue;}
+ if(ready!=request)throw new IOException("USB MIDI disconnected");
+ int n=buf.position();byte[] part=new byte[n];buf.flip();buf.get(part);buf.clear();
+ if(!request.queue(buf))throw new IOException("USB MIDI read failed");
+ bridge.accept(part,true,reply->{byte[] msg=encode(reply);if(c.bulkTransfer(out,msg,msg.length,500)!=msg.length)throw new IOException("USB MIDI write failed");});
+ }}finally{request.cancel();}
+ }finally{request.close();c.releaseInterface(mi);}
+ }finally{if(c!=null)c.close();}
+ }
+ void midiLoop(int id,int mode,UsbInterface mi){
+ if(mode!=2)try{androidMidi(id,mode==0);return;}catch(Exception ex){
+ if(mode==1){report(id,"MIDI • "+ex.getMessage());return;}
+ }
+ if(valid(id))try{directMidi(id,mi);}catch(Exception e){report(id,"MIDI • "+e.getMessage());}
  }
 }
-
 

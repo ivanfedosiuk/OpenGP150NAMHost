@@ -2,7 +2,7 @@
 
 [Download the Android APK](https://github.com/ivanfedosiuk/OpenGP150NAMHost/releases/latest) · [MIT license](LICENSE)
 
-Android 1.1 • English interface • Android 9+ • arm64-v8a
+Android 1.2 • English interface • Android 9+ • arm64-v8a
 
 Standalone USB host for a Valeton GP-150 running [OpenGP150 USB FX Loop](https://github.com/GalangKangin/OpenGP150/blob/main/docs/EXTERNAL_HOST.md). This is an independent app. No browser, PC or network connection is needed while playing.
 
@@ -14,7 +14,11 @@ Standalone USB host for a Valeton GP-150 running [OpenGP150 USB FX Loop](https:/
 4. Use **Files** to select mono 48 kHz .nam files, then **Load**. Choosing files stops audio. Reconnect if needed.
 5. Tap **Enable output** and raise Master slowly. Stop immediately if there is feedback. Keep the app in the foreground and tap **STOP** before leaving FX Loop mode.
 
-Optional USB MIDI supports the pedal model browser, Gain and Master. The offline self-test checks model processing and routing without opening USB. The USB block setting is not a measurement of total latency. USB host support depends on the phone and kernel.
+Master is saved locally, including changes from the pedal while muted. Reconnecting always starts muted. Check the saved level before enabling output.
+
+## Pedal control
+
+Enable **Pedal control** before connecting. **Auto** tries Android MIDI first, then Direct USB if no requests arrive within 2.5 seconds of opening the MIDI ports. Open the USB FX Loop block on the pedal with PARA. RX counts recognized requests and TX counts replies sent. If no counters appear, stop audio, select Android or Direct USB manually, then reconnect. The app handles the OpenGP150 external host SysEx messages for browsing models, Gain and Master. The offline self-test checks model processing and routing without opening USB. The USB block setting is not a measurement of total latency. USB host support depends on the phone and kernel.
 
 ## Build on Windows x64
 
@@ -33,4 +37,5 @@ Optional protocol test with Node.js and JDK 17 on PATH, from the repository root
     java mobile/ProtocolCheck.java
 
 Third-party notices are in mobile/assets/licenses.txt. The offline test fixture is example_models/lstm.nam from NeuralAmpModelerCore commit 98e6836298529c130241c3a54fc990a2c841f3ec.
+
 
